@@ -1,0 +1,16 @@
+plugins { id 'java' }
+group = 'com.flanzomc'
+version = '0.4.0-alpha.1'
+base { archivesName = 'audio-sync' }
+repositories { mavenCentral(); maven { url = 'https://maven.fabricmc.net/' } }
+dependencies {
+    compileOnly 'net.fabricmc:fabric-loader:0.16.14'
+    compileOnly 'net.fabricmc:sponge-mixin:0.15.5+mixin.0.8.7'
+    compileOnly 'com.google.code.gson:gson:2.10.1'
+}
+java { toolchain { languageVersion = JavaLanguageVersion.of(17) }; withSourcesJar() }
+tasks.withType(JavaCompile).configureEach { options.release = 17; options.compilerArgs += ['-proc:none'] }
+processResources { exclude '**/.venv/**', '**/models/**', '**/__pycache__/**', '**/*.pyc'; inputs.property 'version', version; filesMatching('fabric.mod.json') { expand version: version } }
+jar { from('LICENSE') }
+// No Minecraft symbols are referenced: BBS's own public UI API is linked reflectively.
+// Therefore this JAR has no named Minecraft bytecode requiring Loom remapping.

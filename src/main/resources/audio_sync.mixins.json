@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "package": "com.flanzomc.audiosync.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "client": [
+    "AudioPanelMixin",
+    "AudioEditorMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
