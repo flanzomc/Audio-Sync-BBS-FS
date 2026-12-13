@@ -1,0 +1,55 @@
+name: Build and release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: audio-sync-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.12.1'
+      - run: gradle build --no-daemon --console=plain
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install and verify the local voice engine
+        run: python src/main/resources/backend/setup_backend.py
+      - name: Speaker logic regression tests
+        run: src/main/resources/backend/.venv/bin/python -m unittest discover -s tests -v
+      - name: Real model inference smoke test
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y espeak-ng
+          src/main/resources/backend/.venv/bin/python tests/smoke_inference.py
+      - name: Package installation instructions
+        run: |
+          cp README.md build/libs/INSTALL.md
+          cd build/libs
+          sha256sum audio-sync-*.jar > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Audio-Sync-Fabric-1.20.4
+          path: build/libs/
+      - name: Publish tested prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v$(sed -n "s/^version = '\(.*\)'/\1/p" build.gradle)"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release already exists; this build is available as a workflow artifact."
+          else
+            gh release create "$TAG" build/libs/*.jar build/libs/INSTALL.md build/libs/SHA256SUMS.txt --target "$GITHUB_SHA" --title "Audio Sync $TAG — Fabric 1.20.4" --prerelease --notes-file RELEASE_NOTES.md
+          fi
