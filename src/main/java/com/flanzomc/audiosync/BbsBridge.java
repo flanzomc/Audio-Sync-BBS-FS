@@ -58,11 +58,27 @@ public final class BbsBridge {
         Object prompt = type("ui.framework.elements.overlay.UIPromptOverlayPanel").getConstructor(type("l10n.keys.IKey"), type("l10n.keys.IKey"), Consumer.class).newInstance(key(title), key(text), callback);
         show(STATES.get(editor), prompt);
     }
+    /** BBS 2.7 has an icon toolbar (UIPanelActionBar); older BBS has a plain bar that takes text buttons. */
     private static Object button(Object bar, String label, String hint, Runnable action) throws ReflectiveOperationException {
         Consumer<Object> cb = ignored -> action.run();
+        if (bar.getClass().getName().equals(BBS + "ui.dashboard.panels.bar.UIPanelActionBar")) {
+            String icon = switch (label) {
+                case "A" -> "SOUND";
+                case "X" -> "CLOSE";
+                case "U" -> "UNDO";
+                case "P" -> "USER";
+                case "R" -> "REFRESH";
+                default -> throw new IllegalArgumentException("Unknown Audio Sync action: " + label);
+            };
+            Object glyph = type("ui.utils.icons.Icons").getField(icon).get(null);
+            Object b = type("ui.framework.elements.buttons.UIIcon").getConstructor(type("ui.utils.icons.Icon"), Consumer.class).newInstance(glyph, cb);
+            tooltip(b, label + ": " + hint);
+            bar.getClass().getMethod("action", type("ui.framework.elements.buttons.UIIcon")).invoke(bar, b);
+            return b;
+        }
         Object b = type("ui.framework.elements.buttons.UIButton").getConstructor(type("l10n.keys.IKey"), Consumer.class).newInstance(key(label), cb);
-        tooltip(b,hint);
-        bar.getClass().getMethod("add",type("ui.framework.elements.IUIElement")).invoke(bar,b);
+        tooltip(b, hint);
+        bar.getClass().getMethod("add", type("ui.framework.elements.IUIElement")).invoke(bar, b);
         return b;
     }
     static String hex(int color) { return String.format("#%06X", color & 0xffffff); }
@@ -74,7 +90,9 @@ public final class BbsBridge {
         try {
             Object editor = field(panel,"audioEditor");
             State s = new State(); s.panel = panel; STATES.put(editor,s);
-            Object bar = field(panel,"iconBar");
+            Object bar;
+            try { bar = call(panel, "actions"); }                    // BBS 2.7: icon toolbar
+            catch (NoSuchMethodException older) { bar = field(panel, "iconBar"); }   // BBS 2.5: plain bar
             s.button = button(bar,"A",s.status,() -> ask(editor));
             button(bar,"X","Cancel speaker analysis",() -> { if (s.job != null) { s.job.cancel(); s.status="Cancelling analysis..."; } });
             button(bar,"U","Undo the last Audio Sync edit (then use BBS Save)",() -> undo(editor));
