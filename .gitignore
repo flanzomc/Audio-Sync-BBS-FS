@@ -1,0 +1,8 @@
+.gradle/
+build/
+__pycache__/
+.venv/
+*.pyc
+models/
+src/main/resources/backend/models/
+*.onnx
